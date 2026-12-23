@@ -1,0 +1,19 @@
+{
+  "name": "MurrayCatch AI",
+  "short_name": "MurrayCatch",
+  "description": "Know your catch. Fish identification and Murray River rules, offline.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f6f0",
+  "theme_color": "#143d32",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
