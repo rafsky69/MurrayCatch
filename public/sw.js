@@ -2,7 +2,16 @@ const CACHE_NAME = 'murraycatch-v1'
 const APP_SHELL = ['/', '/manifest.json', '/favicon.svg']
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()))
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME)
+    await cache.addAll(APP_SHELL)
+    const page = await fetch('/')
+    const html = await page.clone().text()
+    const assets = [...html.matchAll(/(?:src|href)="([^"]+\/assets\/[^"]+)"/g)].map((match) => match[1])
+    await cache.put('/', page)
+    await cache.addAll(assets)
+    await self.skipWaiting()
+  })())
 })
 
 self.addEventListener('activate', (event) => {
@@ -23,11 +32,11 @@ self.addEventListener('fetch', (event) => {
       const network = fetch(request).then((response) => {
         if (response.ok && response.type === 'basic') {
           const copy = response.clone()
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy))
+          void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy))
         }
         return response
       })
-      return cached || network
+      return cached || network.catch(() => request.mode === 'navigate' ? caches.match('/') : Promise.reject(new Error('Offline asset unavailable')))
     }),
   )
 })

@@ -66,7 +66,7 @@ const cod = (bag: string) => rule(
   'cod',
   'Some stocked Victorian lakes have separate rules; check the local water listing before fishing.',
 )
-const trout = (label: string, type: RuleType, size: string) =>
+const trout = (type: RuleType, size: string) =>
   rule(type, size, '5 per day combined trout', 'River closure June – early September; lakes open year-round', 'trout')
 const protectedRule = (description = 'Protected — release immediately') =>
   rule('PROTECTED', description, 'Must not be kept')
@@ -84,7 +84,7 @@ export const murrayFishRules: FishSpecies[] = [
     eatingRating: 'GREAT_EATING',
     eatingAdvice: 'Sweet, firm white flesh. Measure carefully and release fish over 75 cm to protect breeding fish. Large predators may contain more mercury; follow current health advice.',
     rules: {
-      NSW_VIC_MURRAY: cod('2 per day NSW inland; Victorian Murray limit may differ — check local rules'),
+      NSW_VIC_MURRAY: cod('1 per day in the Victorian Murray; 2 per day in NSW inland waters'),
       VIC_TRIBS_LAKES: cod('1 per day in Victorian waters'),
       SA_MURRAY: protectedRule('Protected in the SA River Murray — catch and release only; release immediately.'),
     },
@@ -206,8 +206,8 @@ export const murrayFishRules: FishSpecies[] = [
     eatingRating: 'GREAT_EATING',
     eatingAdvice: 'Clean, flaky pink or white flesh. Keep cold and cook thoroughly.',
     rules: {
-      NSW_VIC_MURRAY: trout('Brown Trout', 'NO_MIN_SIZE', 'No minimum size'),
-      VIC_TRIBS_LAKES: trout('Brown Trout', 'NO_MIN_SIZE', 'No minimum size'),
+      NSW_VIC_MURRAY: trout('NO_MIN_SIZE', 'No minimum size'),
+      VIC_TRIBS_LAKES: trout('NO_MIN_SIZE', 'No minimum size'),
       SA_MURRAY: rule('MIN_SIZE', 'Minimum 28 cm', '5 per day combined trout'),
     },
   },
@@ -221,8 +221,8 @@ export const murrayFishRules: FishSpecies[] = [
     eatingRating: 'GREAT_EATING',
     eatingAdvice: 'Best bled and iced right away. Cook thoroughly.',
     rules: {
-      NSW_VIC_MURRAY: trout('Rainbow Trout', 'NO_MIN_SIZE', 'No minimum size'),
-      VIC_TRIBS_LAKES: trout('Rainbow Trout', 'NO_MIN_SIZE', 'No minimum size'),
+      NSW_VIC_MURRAY: trout('NO_MIN_SIZE', 'No minimum size'),
+      VIC_TRIBS_LAKES: trout('NO_MIN_SIZE', 'No minimum size'),
       SA_MURRAY: rule('MIN_SIZE', 'Minimum 28 cm', '5 per day combined trout'),
     },
   },
@@ -275,9 +275,17 @@ export const murrayFishRules: FishSpecies[] = [
 
 export const speciesById = Object.fromEntries(murrayFishRules.map((fish) => [fish.id, fish])) as Record<string, FishSpecies>
 
-export function getSeasonStatus(fish: FishSpecies, jurisdiction: Jurisdiction, date = new Date()) {
+export function getSeasonStatus(
+  fish: FishSpecies,
+  jurisdiction: Jurisdiction,
+  date = new Date(),
+  waterType: 'river' | 'listed_lake' = 'river',
+) {
   const fishRule = fish.rules[jurisdiction]
   if (!fishRule.seasonType) return { closed: false, label: 'SEASON OPEN' }
+  if (jurisdiction === 'VIC_TRIBS_LAKES' && waterType === 'listed_lake') {
+    return { closed: false, label: 'SEASON OPEN — LISTED LAKE' }
+  }
 
   const month = date.getMonth()
   const day = date.getDate()

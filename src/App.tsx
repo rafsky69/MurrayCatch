@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   BookOpen,
@@ -59,17 +59,18 @@ async function compressImage(file: File): Promise<{ image: string; mimeType: str
   return { image: btoa(binary), mimeType: 'image/jpeg', preview: URL.createObjectURL(blob) }
 }
 
-function ruleBanner(fish: FishSpecies, jurisdiction: Jurisdiction) {
+function ruleBanner(fish: FishSpecies, jurisdiction: Jurisdiction, waterType: 'river' | 'listed_lake') {
   const fishRule = fish.rules[jurisdiction]
   if (fishRule.type === 'NOXIOUS_PEST') return { kind: 'pest', label: 'PEST SPECIES — DO NOT RETURN ALIVE' }
   if (fishRule.type === 'PROTECTED') return { kind: 'protected', label: 'PROTECTED — RELEASE IMMEDIATELY' }
-  if (getSeasonStatus(fish, jurisdiction).closed) return { kind: 'protected', label: 'CLOSED SEASON — RELEASE' }
+  if (getSeasonStatus(fish, jurisdiction, new Date(), waterType).closed) return { kind: 'protected', label: 'CLOSED SEASON — RELEASE' }
   return { kind: 'legal', label: 'LEGAL TO KEEP — CHECK SIZE' }
 }
 
 function App() {
   const [page, setPage] = useState<Page>('scan')
   const [jurisdiction, setJurisdiction] = useState<Jurisdiction>('NSW_VIC_MURRAY')
+  const [waterType, setWaterType] = useState<'river' | 'listed_lake'>('river')
   const [identification, setIdentification] = useState<Identification | null>(null)
   const [previewUrl, setPreviewUrl] = useState('')
   const [search, setSearch] = useState('')
@@ -81,8 +82,15 @@ function App() {
   const fileInput = useRef<HTMLInputElement>(null)
   const cameraInput = useRef<HTMLInputElement>(null)
 
-  window.ononline = () => setOnline(true)
-  window.onoffline = () => setOnline(false)
+  useEffect(() => {
+    const updateOnline = () => setOnline(navigator.onLine)
+    window.addEventListener('online', updateOnline)
+    window.addEventListener('offline', updateOnline)
+    return () => {
+      window.removeEventListener('online', updateOnline)
+      window.removeEventListener('offline', updateOnline)
+    }
+  }, [])
 
   const selectedFish = identification ? speciesById[identification.speciesId] : undefined
   const filteredFish = useMemo(() => {
@@ -155,6 +163,7 @@ function App() {
             ? 'NSW_VIC_MURRAY'
             : 'VIC_TRIBS_LAKES'
         setJurisdiction(region)
+        if (region !== 'VIC_TRIBS_LAKES') setWaterType('river')
         setNotice(`Approximate location set to ${jurisdictions[region].label}. Please confirm your local water.`)
       },
       () => setError('Location permission was unavailable. Choose your region manually.'),
@@ -163,9 +172,9 @@ function App() {
   }
 
   const sampleClick = (speciesId: string) => chooseSpecies(speciesId, true)
-  const banner = selectedFish ? ruleBanner(selectedFish, jurisdiction) : undefined
+  const banner = selectedFish ? ruleBanner(selectedFish, jurisdiction, waterType) : undefined
   const selectedRule = selectedFish?.rules[jurisdiction]
-  const season = selectedFish ? getSeasonStatus(selectedFish, jurisdiction) : undefined
+  const season = selectedFish ? getSeasonStatus(selectedFish, jurisdiction, new Date(), waterType) : undefined
 
   return (
     <div className="app-shell">
@@ -191,7 +200,7 @@ function App() {
                 key={key}
                 className={`region-button ${jurisdiction === key ? 'active' : ''}`}
                 aria-pressed={jurisdiction === key}
-                onClick={() => { setJurisdiction(key); setNotice('') }}
+                onClick={() => { setJurisdiction(key); if (key !== 'VIC_TRIBS_LAKES') setWaterType('river'); setNotice('') }}
               >
                 {region.label}
               </button>
@@ -200,6 +209,12 @@ function App() {
           <button type="button" className="geo-button" onClick={detectJurisdiction}>
             <Navigation size={14} /> Auto-detect approximate region
           </button>
+          {jurisdiction === 'VIC_TRIBS_LAKES' && (
+            <div className="mt-2 flex gap-2" aria-label="Fishing water type">
+              <button type="button" className={`sample-pill ${waterType === 'river' ? '!border-emerald-800 !bg-emerald-50' : ''}`} aria-pressed={waterType === 'river'} onClick={() => setWaterType('river')}>River / stream</button>
+              <button type="button" className={`sample-pill ${waterType === 'listed_lake' ? '!border-emerald-800 !bg-emerald-50' : ''}`} aria-pressed={waterType === 'listed_lake'} onClick={() => setWaterType('listed_lake')}>Listed stocked lake</button>
+            </div>
+          )}
         </div>
       </header>
 
@@ -290,7 +305,7 @@ function App() {
                       <div className="rules-grid">
                         <div className="rule-tile"><div className="rule-label">Size / rule</div><div className="rule-value">{selectedRule.description}</div></div>
                         <div className="rule-tile"><div className="rule-label">Daily bag</div><div className="rule-value">{selectedRule.bagLimit}</div></div>
-                        <div className="rule-tile"><div className="rule-label">Season</div><div className="rule-value">{selectedRule.season}</div></div>
+                        <div className="rule-tile"><div className="rule-label">Season</div><div className="rule-value">{season.label.includes('LISTED') ? 'Open year-round in this listed stocked lake' : selectedRule.season}</div></div>
                         <div className="rule-tile"><div className="rule-label">Current zone</div><div className="rule-value">{jurisdictions[jurisdiction].shortLabel}</div></div>
                       </div>
                       <div className={`advice-block ${selectedRule.type === 'PROTECTED' || season.closed ? 'warning' : ''}`}>
@@ -336,6 +351,7 @@ function App() {
                   <button type="button" className="geo-button" onClick={detectJurisdiction}>
                     <Navigation size={14} /> Use my approximate location
                   </button>
+                  {jurisdiction === 'VIC_TRIBS_LAKES' && <p className="advice-copy mt-2">Select “Listed stocked lake” only where that water’s official rules specify the lake exception.</p>}
                 </div>
                 <div className="safety-card">
                   <div className="safety-heading"><Leaf size={18} className="text-emerald-800" /> Check algae alerts</div>
