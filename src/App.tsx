@@ -37,6 +37,13 @@ const sampleFish = [
   { id: 'european_carp', label: 'Carp' },
   { id: 'redfin', label: 'Redfin' },
 ]
+const eatingRatingLabels: Record<FishSpecies['eatingRating'], string> = {
+  GREAT_EATING: 'Great eating, if legally kept',
+  SAFE_WITH_PREP: 'Safe with preparation, if legally kept',
+  DO_NOT_KEEP_PROTECTED: 'Do not keep where protected',
+  NOT_RECOMMENDED: 'Not recommended for eating',
+}
+
 async function compressImage(file: File): Promise<{ image: string; mimeType: string; preview: string }> {
   const bitmap = await createImageBitmap(file)
   const scale = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height))
@@ -125,6 +132,10 @@ function App() {
     try {
       const compressed = await compressImage(file)
       setPreviewUrl(compressed.preview)
+      if (!navigator.onLine) {
+        setNotice('You’re offline. Photo identification needs a connection, but the fish guide and quick sample tests are ready below.')
+        return
+      }
       const response = await fetch('/api/identify-fish', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -336,6 +347,7 @@ function App() {
                       </div>
                       <div className={`advice-block ${selectedFish.eatingRating === 'DO_NOT_KEEP_PROTECTED' ? 'warning' : ''}`}>
                         <div className="advice-title"><Utensils size={15} /> Eating &amp; handling</div>
+                        <p className="advice-copy mb-2"><strong>Table quality:</strong> {eatingRatingLabels[selectedFish.eatingRating]}</p>
                         <p className="advice-copy">{selectedFish.eatingAdvice}</p>
                         <p className="advice-copy mt-2">Always check current local rules and health alerts before keeping or eating fish.</p>
                       </div>
