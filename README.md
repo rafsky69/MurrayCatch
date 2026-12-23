@@ -15,7 +15,7 @@ npm run dev
 
 1. Connect the Git repository to Cloudflare Workers & Pages and select the `npm run build` build command. The Cloudflare Vite plugin and `wrangler.jsonc` configure the Worker entry and static SPA assets.
 2. In the Worker dashboard, open **Settings → Variables and Secrets → Add** and create `GEMINI_API_KEY` as an encrypted secret. Do not put the key in client-side code or commit it to the repository.
-3. Alternatively, set it from a trusted terminal with `npx wrangler secret put GEMINI_API_KEY`, then deploy with `npx wrangler deploy`.
+3. Alternatively, set it from a trusted terminal with `npx wrangler secret put GEMINI_API_KEY`, then deploy with `npx cf deploy` (`npm run deploy`).
 
 Without a key, or when the identification service cannot be reached, photo identification displays an offline fallback message. The sample tests, fish guide, rules and safety information remain available on the device. Install the PWA while online once so its app shell and assets are cached for later offline use.
 

@@ -37,6 +37,7 @@ const sampleFish = [
   { id: 'european_carp', label: 'Carp' },
   { id: 'redfin', label: 'Redfin' },
 ]
+const appLoadedAt = new Date()
 
 async function compressImage(file: File): Promise<{ image: string; mimeType: string; preview: string }> {
   const bitmap = await createImageBitmap(file)
@@ -63,7 +64,7 @@ function ruleBanner(fish: FishSpecies, jurisdiction: Jurisdiction, waterType: 'r
   const fishRule = fish.rules[jurisdiction]
   if (fishRule.type === 'NOXIOUS_PEST') return { kind: 'pest', label: 'PEST SPECIES — DO NOT RETURN ALIVE' }
   if (fishRule.type === 'PROTECTED') return { kind: 'protected', label: 'PROTECTED — RELEASE IMMEDIATELY' }
-  if (getSeasonStatus(fish, jurisdiction, new Date(), waterType).closed) return { kind: 'protected', label: 'CLOSED SEASON — RELEASE' }
+  if (getSeasonStatus(fish, jurisdiction, appLoadedAt, waterType).closed) return { kind: 'protected', label: 'CLOSED SEASON — RELEASE' }
   return { kind: 'legal', label: 'LEGAL TO KEEP — CHECK SIZE' }
 }
 
@@ -174,7 +175,7 @@ function App() {
   const sampleClick = (speciesId: string) => chooseSpecies(speciesId, true)
   const banner = selectedFish ? ruleBanner(selectedFish, jurisdiction, waterType) : undefined
   const selectedRule = selectedFish?.rules[jurisdiction]
-  const season = selectedFish ? getSeasonStatus(selectedFish, jurisdiction, new Date(), waterType) : undefined
+  const season = selectedFish ? getSeasonStatus(selectedFish, jurisdiction, appLoadedAt, waterType) : undefined
 
   return (
     <div className="app-shell">
