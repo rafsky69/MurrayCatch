@@ -7,7 +7,7 @@ export type RuleType =
   | 'STRICT_SEASON_SLOT'
   | 'NOXIOUS_PEST'
 
-export type SeasonType = 'cod' | 'trout' | null
+export type SeasonType = 'cod' | 'trout' | 'crayfish' | null
 
 export interface FishingRule {
   type: RuleType
@@ -145,7 +145,7 @@ export const murrayFishRules: FishSpecies[] = [
     eatingRating: 'GREAT_EATING',
     eatingAdvice: 'Only take where legal, in season and within the slot. Never take berried females.',
     rules: {
-      NSW_VIC_MURRAY: rule('STRICT_SEASON_SLOT', 'Carapace 10–12 cm; females carrying eggs or berries must be released', 'Check local daily limit', 'Open 1 June – 31 August in specified Murray sections'),
+      NSW_VIC_MURRAY: rule('STRICT_SEASON_SLOT', 'Carapace 10–12 cm; females carrying eggs or berries must be released', 'Check local daily limit', 'Open 1 June – 31 August in specified Murray sections', 'crayfish'),
       VIC_TRIBS_LAKES: protectedRule('Protected in most Victorian waters; confirm any specific open water listing.'),
       SA_MURRAY: protectedRule('Protected — release immediately.'),
     },
@@ -291,6 +291,11 @@ export function getSeasonStatus(
   const day = date.getDate()
   const codClosed = month >= 9 && month <= 10 || month === 8 && day >= 1
   const troutClosed = month >= 5 && (month <= 7 || month === 8 && day < 7)
-  const closed = fishRule.seasonType === 'cod' ? codClosed : troutClosed
+  const crayfishClosed = month < 5 || month > 7
+  const closed = fishRule.seasonType === 'cod'
+    ? codClosed
+    : fishRule.seasonType === 'trout'
+      ? troutClosed
+      : crayfishClosed
   return { closed, label: closed ? 'CLOSED SEASON — RELEASE' : 'SEASON OPEN' }
 }

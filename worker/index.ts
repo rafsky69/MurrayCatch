@@ -100,6 +100,9 @@ If the photo is unclear, choose the most likely species and set confidence low. 
       typeof result.speciesId !== 'string'
       || !speciesIds.includes(result.speciesId)
       || typeof result.confidence !== 'number'
+      || !Number.isFinite(result.confidence)
+      || result.confidence < 0
+      || result.confidence > 1
       || typeof result.identificationNotes !== 'string'
     ) {
       return jsonResponse({ error: 'The identification response was invalid.' }, 502)

@@ -36,6 +36,9 @@ self.addEventListener('fetch', (event) => {
         }
         return response
       })
+      if (request.mode === 'navigate') {
+        return network.catch(() => cached || caches.match('/'))
+      }
       return cached || network.catch(() => request.mode === 'navigate' ? caches.match('/') : Promise.reject(new Error('Offline asset unavailable')))
     }),
   )

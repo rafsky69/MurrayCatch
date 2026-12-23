@@ -13,7 +13,7 @@ npm run dev
 
 ## Deploy to Cloudflare Workers
 
-1. Connect the Git repository to Cloudflare Workers & Pages and select the `npm run build` build command. The Cloudflare Vite plugin and `wrangler.jsonc` configure the Worker entry and static SPA assets.
+1. Connect the Git repository in Cloudflare Workers Builds and use `npm run build` as the build command and `npm run deploy` as the deploy command. The Cloudflare Vite plugin configures the Worker and SPA assets; `wrangler.jsonc` also records the Worker entry and SPA fallback for Wrangler-based deployment.
 2. In the Worker dashboard, open **Settings → Variables and Secrets → Add** and create `GEMINI_API_KEY` as an encrypted secret. Do not put the key in client-side code or commit it to the repository.
 3. Alternatively, set it from a trusted terminal with `npx wrangler secret put GEMINI_API_KEY`, then deploy with `npx cf deploy` (`npm run deploy`).
 

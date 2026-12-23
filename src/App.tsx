@@ -37,8 +37,6 @@ const sampleFish = [
   { id: 'european_carp', label: 'Carp' },
   { id: 'redfin', label: 'Redfin' },
 ]
-const appLoadedAt = new Date()
-
 async function compressImage(file: File): Promise<{ image: string; mimeType: string; preview: string }> {
   const bitmap = await createImageBitmap(file)
   const scale = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height))
@@ -60,11 +58,20 @@ async function compressImage(file: File): Promise<{ image: string; mimeType: str
   return { image: btoa(binary), mimeType: 'image/jpeg', preview: URL.createObjectURL(blob) }
 }
 
-function ruleBanner(fish: FishSpecies, jurisdiction: Jurisdiction, waterType: 'river' | 'listed_lake') {
+function ruleBanner(
+  fish: FishSpecies,
+  jurisdiction: Jurisdiction,
+  waterType: 'river' | 'listed_lake',
+  date: Date,
+  confidence?: number,
+) {
   const fishRule = fish.rules[jurisdiction]
+  if (typeof confidence === 'number' && confidence < 0.6) {
+    return { kind: 'neutral', label: 'UNCERTAIN ID — CHECK MANUALLY' }
+  }
   if (fishRule.type === 'NOXIOUS_PEST') return { kind: 'pest', label: 'PEST SPECIES — DO NOT RETURN ALIVE' }
   if (fishRule.type === 'PROTECTED') return { kind: 'protected', label: 'PROTECTED — RELEASE IMMEDIATELY' }
-  if (getSeasonStatus(fish, jurisdiction, appLoadedAt, waterType).closed) return { kind: 'protected', label: 'CLOSED SEASON — RELEASE' }
+  if (getSeasonStatus(fish, jurisdiction, date, waterType).closed) return { kind: 'protected', label: 'CLOSED SEASON — RELEASE' }
   return { kind: 'legal', label: 'LEGAL TO KEEP — CHECK SIZE' }
 }
 
@@ -72,6 +79,7 @@ function App() {
   const [page, setPage] = useState<Page>('scan')
   const [jurisdiction, setJurisdiction] = useState<Jurisdiction>('NSW_VIC_MURRAY')
   const [waterType, setWaterType] = useState<'river' | 'listed_lake'>('river')
+  const [today, setToday] = useState(() => new Date())
   const [identification, setIdentification] = useState<Identification | null>(null)
   const [previewUrl, setPreviewUrl] = useState('')
   const [search, setSearch] = useState('')
@@ -91,6 +99,10 @@ function App() {
       window.removeEventListener('online', updateOnline)
       window.removeEventListener('offline', updateOnline)
     }
+  }, [])
+  useEffect(() => {
+    const timer = window.setInterval(() => setToday(new Date()), 60_000)
+    return () => window.clearInterval(timer)
   }, [])
 
   const selectedFish = identification ? speciesById[identification.speciesId] : undefined
@@ -142,6 +154,7 @@ function App() {
   }
 
   const chooseSpecies = (speciesId: string, sample = false) => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl)
     setIdentification({ speciesId, sample })
     setShowPicker(false)
     setError('')
@@ -173,9 +186,9 @@ function App() {
   }
 
   const sampleClick = (speciesId: string) => chooseSpecies(speciesId, true)
-  const banner = selectedFish ? ruleBanner(selectedFish, jurisdiction, waterType) : undefined
+  const banner = selectedFish ? ruleBanner(selectedFish, jurisdiction, waterType, today, identification?.confidence) : undefined
   const selectedRule = selectedFish?.rules[jurisdiction]
-  const season = selectedFish ? getSeasonStatus(selectedFish, jurisdiction, appLoadedAt, waterType) : undefined
+  const season = selectedFish ? getSeasonStatus(selectedFish, jurisdiction, today, waterType) : undefined
 
   return (
     <div className="app-shell">
@@ -303,6 +316,12 @@ function App() {
                         )}
                       </div>
                       {identification?.identificationNotes && <p className="advice-copy mb-3">{identification.identificationNotes}</p>}
+                      {typeof identification?.confidence === 'number' && identification.confidence < 0.6 && (
+                        <div className="advice-block warning">
+                          <div className="advice-title"><AlertTriangle size={15} /> Uncertain identification</div>
+                          <p className="advice-copy">The photo match is uncertain. Check the field marks and use “Wrong fish? Tap to switch” before relying on this result.</p>
+                        </div>
+                      )}
                       <div className="rules-grid">
                         <div className="rule-tile"><div className="rule-label">Size / rule</div><div className="rule-value">{selectedRule.description}</div></div>
                         <div className="rule-tile"><div className="rule-label">Daily bag</div><div className="rule-value">{selectedRule.bagLimit}</div></div>
@@ -360,7 +379,8 @@ function App() {
                   <div className="water-links">
                     <a href="https://www.waternsw.com.au/water-quality/algae" target="_blank" rel="noreferrer">WaterNSW</a>
                     <a href="https://www.g-mwater.com.au/water-quality/algae" target="_blank" rel="noreferrer">Goulburn-Murray Water</a>
-                    <a href="https://www.sahealth.sa.gov.au/" target="_blank" rel="noreferrer">SA Health alerts</a>
+                    <a href="https://www.sawater.com.au/" target="_blank" rel="noreferrer">SA Water</a>
+                    <a href="https://www.sahealth.sa.gov.au/wps/wcm/connect/public+content/sa+health+internet/public+health/water+quality/water+quality+alerts" target="_blank" rel="noreferrer">SA Health alerts</a>
                   </div>
                 </div>
               </aside>
@@ -423,12 +443,16 @@ function App() {
               <div className="water-links">
                 <a href="https://www.waternsw.com.au/water-quality/algae" target="_blank" rel="noreferrer">WaterNSW alerts</a>
                 <a href="https://www.g-mwater.com.au/water-quality/algae" target="_blank" rel="noreferrer">GMW alerts</a>
-                <a href="https://www.sahealth.sa.gov.au/" target="_blank" rel="noreferrer">SA Health alerts</a>
+                <a href="https://www.sawater.com.au/" target="_blank" rel="noreferrer">SA Water</a>
+                <a href="https://www.sahealth.sa.gov.au/wps/wcm/connect/public+content/sa+health+internet/public+health/water+quality/water+quality+alerts" target="_blank" rel="noreferrer">SA Health alerts</a>
               </div>
             </section>
             <section className="safety-card">
               <div className="safety-heading"><Utensils size={19} className="text-emerald-800" /> Mercury &amp; eating fish</div>
               <p className="safety-copy">Large, long-lived predatory fish can contain more mercury. Follow current state health guidance, especially if pregnant, planning a pregnancy or feeding young children. Vary fish species and serving sizes; this app is not a health advisory.</p>
+              <div className="water-links">
+                <a href="https://www.foodstandards.gov.au/consumer/chemicals/mercury" target="_blank" rel="noreferrer">FSANZ mercury advice</a>
+              </div>
             </section>
             <section className="safety-card">
               <div className="safety-heading"><Ruler size={19} className="text-emerald-800" /> Measure with care</div>
@@ -437,6 +461,11 @@ function App() {
             <section className="safety-card">
               <div className="safety-heading"><Info size={19} className="text-emerald-800" /> Rules can change</div>
               <p className="safety-copy">This field guide is an offline reference, not a legal determination. Rules can vary by water, fishing method and date. Verify the current official rules and signage before fishing.</p>
+              <div className="water-links">
+                <a href="https://www.dpi.nsw.gov.au/fishing/recreational" target="_blank" rel="noreferrer">NSW DPI</a>
+                <a href="https://vfa.vic.gov.au/recreational-fishing/recreational-fishing-guide" target="_blank" rel="noreferrer">Victorian Fisheries</a>
+                <a href="https://pir.sa.gov.au/fishing" target="_blank" rel="noreferrer">PIRSA</a>
+              </div>
             </section>
           </>
         )}
